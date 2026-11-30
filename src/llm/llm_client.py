@@ -14,16 +14,22 @@ class LLMError(Exception):
 
 class LLMClient:
 
-    def __init__(self, max_tokens: int = DEFAULT_MAX_TOKENS):
+    def __init__(self, max_tokens: int = DEFAULT_MAX_TOKENS) -> None:
         load_dotenv()
         self.client = Anthropic()
         self.model = os.getenv("MODEL_NAME", DEFAULT_MODEL)
         self.max_tokens = max_tokens
 
-    def chat(self, messages, system=None, tools=None, max_tokens=None):
+    def chat(
+        self,
+        messages: list[dict],
+        system: str | None = None,
+        tools: list[dict] | None = None,
+        max_tokens: int | None = None,
+    ):
         params = {
             "model": self.model,
-            "max_tokens":  max_tokens or self.max_tokens,
+            "max_tokens": max_tokens or self.max_tokens,
             "messages": messages
         }
 
@@ -41,16 +47,17 @@ class LLMClient:
             raise LLMError(f"API error {e.status_code}: {e.message}") from e
 
     @staticmethod
-    def get_text(response):
+    def get_text(response) -> str:
         return "".join(block.text for block in response.content
                        if block.type == "text")
 
     @staticmethod
-    def add_user_message(messages, content):
+    def add_user_message(messages: list[dict], content: str | list) -> None:
         user_message = {"role": "user", "content": content}
         messages.append(user_message)
 
     @staticmethod
-    def add_assistant_message(messages, content):
+    def add_assistant_message(messages: list[dict],
+                              content: str | list) -> None:
         assistant_message = {"role": "assistant", "content": content}
         messages.append(assistant_message)
