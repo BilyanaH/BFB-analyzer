@@ -4,7 +4,13 @@ from unittest.mock import MagicMock, patch
 import anthropic
 import pytest
 
-from src.llm.llm_client import LLMClient, LLMError
+from src.exceptions.llm_exceptions import (
+    LLMAPIError,
+    LLMAuthenticationError,
+    LLMConnectionError,
+    LLMError,
+)
+from src.llm.llm_client import LLMClient
 
 @pytest.fixture
 def llm():
@@ -47,22 +53,55 @@ def test_chat_returns_api_response(llm):
 
     assert llm.chat([{"role": "user", "content": "x"}]) is response
 
-def test_auth_error_becomes_llm_error(llm):
+def test_auth_error_becomes_llm_authentication_error(llm):
     llm.client.messages.create.side_effect = anthropic.AuthenticationError(
-          "bad key", response=MagicMock(status_code=401), body=None
+        "bad key", response=MagicMock(status_code=401), body=None
     )
 
-    with pytest.raises(LLMError, match="ANTHROPIC_API_KEY"):
+    with pytest.raises(LLMAuthenticationError, match="ANTHROPIC_API_KEY"):
         llm.chat([{"role": "user", "content": "x"}])
 
 
-def test_connection_error_becomes_llm_error(llm):
+def test_connection_error_becomes_llm_connection_error(llm):
     llm.client.messages.create.side_effect = anthropic.APIConnectionError(
         request=MagicMock()
     )
 
-    with pytest.raises(LLMError, match="No connection"):
+    with pytest.raises(LLMConnectionError, match="No connection"):
         llm.chat([{"role": "user", "content": "x"}])
+
+
+def test_status_error_becomes_llm_api_error(llm):
+    llm.client.messages.create.side_effect = anthropic.InternalServerError(
+        "server down", response=MagicMock(status_code=500), body=None
+    )
+
+    with pytest.raises(LLMAPIError, match="500") as exc_info:
+        llm.chat([{"role": "user", "content": "x"}])
+
+    assert exc_info.value.status_code == 500
+
+
+def test_specific_errors_are_llm_errors():
+    assert issubclass(LLMAuthenticationError, LLMError)
+    assert issubclass(LLMConnectionError, LLMError)
+    assert issubclass(LLMAPIError, LLMError)
+
+
+def test_ask_sends_prompt_as_user_message(llm):
+    llm.client.messages.create.return_value = fake_response(text_block("hi"))
+
+    llm.ask("Hello", system="Be concise")
+
+    kwargs = llm.client.messages.create.call_args.kwargs
+    assert kwargs["messages"] == [{"role": "user", "content": "Hello"}]
+    assert kwargs["system"] == "Be concise"
+
+
+def test_ask_returns_text(llm):
+    llm.client.messages.create.return_value = fake_response(text_block("hi"))
+
+    assert llm.ask("Hello") == "hi"
 
 
 def test_get_text_joins_only_text_blocks():

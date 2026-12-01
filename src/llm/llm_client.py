@@ -4,12 +4,14 @@ import anthropic
 from dotenv import load_dotenv
 from anthropic import Anthropic
 
+from src.exceptions.llm_exceptions import (
+    LLMAPIError,
+    LLMAuthenticationError,
+    LLMConnectionError,
+)
+
 DEFAULT_MODEL = "claude-haiku-5-5"
 DEFAULT_MAX_TOKENS = 8000
-
-
-class LLMError(Exception):
-    pass
 
 
 class LLMClient:
@@ -40,11 +42,23 @@ class LLMClient:
         try:
             return self.client.messages.create(**params)
         except anthropic.AuthenticationError as e:
-            raise LLMError("Invalid ANTHROPIC_API_KEY") from e
+            raise LLMAuthenticationError("Invalid ANTHROPIC_API_KEY") from e
         except anthropic.APIConnectionError as e:
-            raise LLMError("No connection to the Claude API") from e
+            raise LLMConnectionError("No connection to the Claude API") from e
         except anthropic.APIStatusError as e:
-            raise LLMError(f"API error {e.status_code}: {e.message}") from e
+            raise LLMAPIError(f"API error {e.status_code}: {e.message}",
+                              e.status_code) from e
+
+    def ask(
+        self,
+        prompt: str,
+        system: str | None = None,
+        max_tokens: int | None = None,
+    ) -> str:
+        messages = []
+        self.add_user_message(messages, prompt)
+        response = self.chat(messages, system=system, max_tokens=max_tokens)
+        return self.get_text(response)
 
     @staticmethod
     def get_text(response) -> str:
