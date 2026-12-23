@@ -1,9 +1,12 @@
 anthropic
-dotenv
+python-dotenv
 pydantic
 pytest
 pandas
 requests
 py7zr
-chromadb
-sqlalchemy
+sqlalchemy>=2.0
+psycopg[binary]
+pgvector
+tenacity
+streamlit
