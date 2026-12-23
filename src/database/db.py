@@ -1,3 +1,4 @@
+from functools import lru_cache
 import logging
 import os
 from typing import Any
@@ -18,33 +19,50 @@ class Db:
 
     def __init__(self):
         """Initialize the connection by loading credentials from environment variables."""
-        self.host = os.getenv("DB_HOST")
-        self.port = os.getenv("DB_PORT")
-        self.user = os.getenv("DB_USER")
-        self.password = os.getenv("DB_PASSWORD")
-        self.database = os.getenv("DB_NAME")
+        self.engine = create_engine(
+            self._load_config(), pool_pre_ping=True, hide_parameters=True
+        )
+        self._check_connection()
 
-        if (
-            not self.host
-            or not self.port
-            or not self.user
-            or not self.password
-            or not self.database
-        ):
+    @staticmethod
+    @lru_cache(maxsize=1)
+    def get_db() -> "Db":
+        """Return the shared Db instance, creating it on first use."""
+        return Db()
+
+    @staticmethod
+    def _load_config() -> URL:
+        """Build the connection URL from the DB_* environment variables."""
+        host = os.getenv("DB_HOST")
+        port = os.getenv("DB_PORT")
+        user = os.getenv("DB_USER")
+        password = os.getenv("DB_PASSWORD")
+        database = os.getenv("DB_NAME")
+
+        if not host or not port or not user or not password or not database:
             raise DatabaseConnectionError(
                 "Missing required database credentials",
                 "DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME must be set",
             )
 
-        connection_url = URL.create(
+        try:
+            port_number = int(port)
+        except ValueError as e:
+            raise DatabaseConnectionError(
+                "Invalid database port", f"DB_PORT must be an integer, got {port!r}"
+            ) from e
+
+        return URL.create(
             "postgresql+psycopg",
-            username=self.user,
-            password=self.password,
-            host=self.host,
-            port=int(self.port),
-            database=self.database,
+            username=user,
+            password=password,
+            host=host,
+            port=port_number,
+            database=database,
         )
-        self.engine = create_engine(connection_url, pool_pre_ping=True)
+
+    def _check_connection(self) -> None:
+        """Open one connection to fail fast if the database is unreachable."""
         try:
             with self.engine.connect():
                 pass

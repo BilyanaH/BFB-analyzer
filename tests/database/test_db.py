@@ -34,6 +34,23 @@ def test_missing_credentials_raises(monkeypatch):
         Db()
 
 
+def test_invalid_port_raises(monkeypatch):
+    monkeypatch.setenv("DB_PORT", "abc")
+
+    with pytest.raises(DatabaseConnectionError):
+        Db()
+
+
+def test_password_is_not_stored_on_instance(engine):
+    assert "password" not in vars(Db()).values()
+
+
+def test_get_db_returns_shared_instance(engine):
+    Db.get_db.cache_clear()
+
+    assert Db.get_db() is Db.get_db()
+
+
 def test_connection_failure_raises(engine):
     engine.connect.side_effect = db_error()
 
