@@ -14,8 +14,7 @@ logger = logging.getLogger(__name__)
 
 
 class Db:
-    """Database connection for executing parameterized queries and capping the size of
-    their result sets."""
+    """Database connection for executing parameterized queries."""
 
     def __init__(self):
         """Initialize the connection by loading credentials from environment variables."""
@@ -24,7 +23,6 @@ class Db:
         self.user = os.getenv("DB_USER")
         self.password = os.getenv("DB_PASSWORD")
         self.database = os.getenv("DB_NAME")
-        self.max_rows = int(os.getenv("DB_MAX_ROWS", "1000"))
 
         if (
             not self.host
@@ -59,8 +57,7 @@ class Db:
     def execute_query(
         self, query: str, params: dict[str, Any] | None = None
     ) -> list[dict]:
-        """Execute a query with bind parameters (e.g. :ticker) and return at
-        most max_rows rows.
+        """Execute a query with bind parameters (e.g. :ticker) and return the rows.
 
         Args:
             query: SQL query with named placeholders.
@@ -72,7 +69,7 @@ class Db:
         try:
             with self.engine.connect() as conn:
                 result = conn.execute(text(query), params or {})
-                rows = [dict(row._mapping) for row in result.fetchmany(self.max_rows)]
+                rows = [dict(row._mapping) for row in result]
         except SQLAlchemyError as e:
             logger.exception("Query execution failed: %s", query)
             raise SqlExecutionError(

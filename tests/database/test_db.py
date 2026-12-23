@@ -15,7 +15,6 @@ def db_env(monkeypatch):
     monkeypatch.setenv("DB_USER", "user")
     monkeypatch.setenv("DB_PASSWORD", "password")
     monkeypatch.setenv("DB_NAME", "bfb")
-    monkeypatch.setenv("DB_MAX_ROWS", "10")
 
 
 @pytest.fixture
@@ -44,8 +43,7 @@ def test_connection_failure_raises(engine):
 
 def test_execute_query_returns_rows_as_dicts(engine):
     conn = engine.connect.return_value.__enter__.return_value
-    result = conn.execute.return_value
-    result.fetchmany.return_value = [SimpleNamespace(_mapping={"ticker": "SFA"})]
+    conn.execute.return_value = [SimpleNamespace(_mapping={"ticker": "SFA"})]
 
     rows = Db().execute_query(
         "SELECT ticker FROM companies WHERE ticker = :t", {"t": "SFA"}
@@ -53,7 +51,6 @@ def test_execute_query_returns_rows_as_dicts(engine):
 
     assert rows == [{"ticker": "SFA"}]
     assert conn.execute.call_args.args[1] == {"t": "SFA"}
-    result.fetchmany.assert_called_once_with(10)
 
 
 def test_execute_query_failure_raises(engine):
