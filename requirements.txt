@@ -7,6 +7,3 @@ requests
 py7zr
 sqlalchemy>=2.0
 psycopg[binary]
-pgvector
-tenacity
-streamlit
