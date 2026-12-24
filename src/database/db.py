@@ -72,10 +72,12 @@ class Db:
                 "Failed to connect to database", details=str(e)
             ) from e
 
-    def execute_query(
+    def fetch_all(
         self, query: str, params: dict[str, Any] | None = None
     ) -> list[dict]:
-        """Execute a query with bind parameters (e.g. :ticker) and return the rows.
+        """Run a read-only query with bind parameters (e.g. :ticker) and return the rows.
+
+        The connection is never committed, so any write is rolled back.
 
         Args:
             query: SQL query with named placeholders.
@@ -96,3 +98,7 @@ class Db:
 
         logger.info("Executed query, returned %d row(s)", len(rows))
         return rows
+
+    def close(self) -> None:
+        """Close all pooled connections."""
+        self.engine.dispose()

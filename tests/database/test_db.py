@@ -58,11 +58,11 @@ def test_connection_failure_raises(engine):
         Db()
 
 
-def test_execute_query_returns_rows_as_dicts(engine):
+def test_fetch_all_returns_rows_as_dicts(engine):
     conn = engine.connect.return_value.__enter__.return_value
     conn.execute.return_value = [SimpleNamespace(_mapping={"ticker": "SFA"})]
 
-    rows = Db().execute_query(
+    rows = Db().fetch_all(
         "SELECT ticker FROM companies WHERE ticker = :t", {"t": "SFA"}
     )
 
@@ -70,9 +70,15 @@ def test_execute_query_returns_rows_as_dicts(engine):
     assert conn.execute.call_args.args[1] == {"t": "SFA"}
 
 
-def test_execute_query_failure_raises(engine):
+def test_fetch_all_failure_raises(engine):
     db = Db()
     engine.connect.return_value.__enter__.return_value.execute.side_effect = db_error()
 
     with pytest.raises(SqlExecutionError):
-        db.execute_query("SELECT 1")
+        db.fetch_all("SELECT 1")
+
+
+def test_close_disposes_engine(engine):
+    Db().close()
+
+    engine.dispose.assert_called_once()
