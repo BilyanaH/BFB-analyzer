@@ -17,8 +17,33 @@ class Agent:
         # Logic should be implemented here when we actually have tools
         raise NotImplementedError(f"Unknown tool: {tool_name}")
 
+    def execute_tools(self, tool_blocks: list) -> list[dict]:
+        """Run every tool call and return their tool_result blocks."""
+        results = []
+        for block in tool_blocks:
+            result = {"type": "tool_result", "tool_use_id": block.id}
+            try:
+                tool_result = self.run_tool(block.name, block.input)
+                result["content"] = self.normalize_result(tool_result)
+                logger.info(f"Tool call: {block.name} {block.input} -> {result['content']}")
+            except Exception as e:
+                # Report the error to the model instead of crashing,
+                # so it can retry or explain the problem to the user.
+                logger.exception(f"Tool call failed: {block.name} {block.input}")
+                result["content"] = str(e)
+                result["is_error"] = True
+            results.append(result)
+        return results
+
+    def normalize_result(self, result: Any) -> str:
+        """Convert a tool result to the string the API expects."""
+        if isinstance(result, str):
+            return result
+        # Db rows contain Decimal and date; keep Cyrillic readable.
+        return json.dumps(result, default=str, ensure_ascii=False)
+
     def run(self, messages: list[dict], tools: list[dict], system_prompt: str | None = None) -> str:
-        for _ in range(MAX_TURNS):
+        for turn in range(1, MAX_TURNS + 1):
             response = self.client.chat(messages=messages, tools=tools, system=system_prompt)
 
             logger.info(f"Stop reason: {response.stop_reason}")
@@ -29,35 +54,11 @@ class Agent:
                 return LLMClient.get_text(response)
 
             elif response.stop_reason == "tool_use":
-                tool_results = []
-                for block in response.content:
-                    if block.type == "tool_use":
-                        try:
-                            result = self.run_tool(block.name, block.input)
-                            if not isinstance(result, str):
-                                # Db rows contain Decimal and date; keep Cyrillic readable.
-                                result = json.dumps(result, default=str, ensure_ascii=False)
-                            logger.info(f"Tool call: {block.name} {block.input} -> {result}")
-                            tool_results.append(
-                                {
-                                    "type": "tool_result",
-                                    "tool_use_id": block.id,
-                                    "content": result,
-                                }
-                            )
-                        except Exception as e:
-                            # Report the error to the model instead of crashing,
-                            # so it can retry or explain the problem to the user.
-                            logger.exception(f"Tool call failed: {block.name} {block.input}")
-                            tool_results.append(
-                                {
-                                    "type": "tool_result",
-                                    "tool_use_id": block.id,
-                                    "content": str(e),
-                                    "is_error": True,
-                                }
-                            )
-
+                if turn == MAX_TURNS:
+                    # The model would never see these results, so don't run the tools.
+                    break
+                tool_blocks = [block for block in response.content if block.type == "tool_use"]
+                tool_results = self.execute_tools(tool_blocks)
                 messages.append({"role": "assistant", "content": response.content})
                 messages.append({"role": "user", "content": tool_results})
 
@@ -68,4 +69,5 @@ class Agent:
                 raise AgentError(f"Stopped early: {response.stop_reason}")
 
         raise AgentError(f"No final answer after {MAX_TURNS} turns")
+
 
