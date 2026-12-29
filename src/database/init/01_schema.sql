@@ -13,7 +13,7 @@ CREATE TABLE companies(
     updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE company_caliases (
+CREATE TABLE company_aliases (
     alias text PRIMARY KEY CHECK (alias = lower(alias)),
     ticker text NOT NULL REFERENCES companies ON DELETE CASCADE
 );
@@ -68,6 +68,7 @@ CREATE TABLE financial_reports (
     fiscal_year int NOT NULL,
     period text NOT NULL CHECK (period IN ('Q1','Q2','Q3','Q4','FY')),
     consolidated boolean NOT NULL,
+    title text NOT NULL,
     currency text NOT NULL CHECK (currency IN ('EUR','BGN')),
     is_valid boolean NOT NULL DEFAULT false,
     check_note text,
@@ -77,13 +78,13 @@ CREATE TABLE financial_reports (
 CREATE INDEX ON financial_reports (ticker, consolidated, period, fiscal_year DESC);
 
 CREATE TABLE financial_lines (
-  report_id int NOT NULL REFERENCES financial_reports ON DELETE CASCADE,
-  statement text NOT NULL CHECK (statement IN ('balance','income','cashflow')),
-  line_id text NOT NULL,
-  line_name    text NOT NULL,
-  value_orig_k numeric,
-  value_eur_k  numeric,
-  PRIMARY KEY (report_id, statement, line_id)
+    report_id int NOT NULL REFERENCES financial_reports ON DELETE CASCADE,
+    statement text NOT NULL CHECK (statement IN ('balance','income','cashflow')),
+    line_id text NOT NULL,
+    line_name text NOT NULL,
+    value_orig_k numeric,
+    value_eur_k  numeric,
+    PRIMARY KEY (report_id, statement, line_id)
 );
 
 CREATE TABLE ratios(
