@@ -1,0 +1,19 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: bfb-db
+    environment:
+      POSTGRES_USER: ${DB_USER:?}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_DB: ${DB_NAME:?}
+      
+      COLLECTOR_PASSWORD: ${COLLECTOR_PASSWORD:?}
+      APP_PASSWORD: ${APP_PASSWORD:?}
+      LOGGER_PASSWORD: ${LOGGER_PASSWORD:?}
+    ports:
+      - "5432:5432"
+    volumes:
+      - bfb_data:/var/lib/postgresql/data
+      - ./src/database/init:/docker-entrypoint-initdb.d 
+volumes:
+  bfb_data:
