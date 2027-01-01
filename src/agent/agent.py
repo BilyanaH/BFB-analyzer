@@ -1,6 +1,7 @@
 import json
 import logging
 from typing import Any
+from src.agent.tools import TOOL_FUNCTIONS
 from src.exceptions.agent_exceptions import AgentError
 from src.llm.llm_client import LLMClient
 
@@ -14,8 +15,9 @@ class Agent:
         self.client = client
 
     def run_tool(self, tool_name: str, tool_input: dict) -> Any:
-        # Logic should be implemented here when we actually have tools
-        raise NotImplementedError(f"Unknown tool: {tool_name}")
+        if tool_name not in TOOL_FUNCTIONS:
+            raise NotImplementedError(f"Unknown tool: {tool_name}")
+        return TOOL_FUNCTIONS[tool_name](**tool_input)
 
     def execute_tools(self, tool_blocks: list) -> list[dict]:
         """Run every tool call and return their tool_result blocks."""
