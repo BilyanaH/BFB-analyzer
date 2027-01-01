@@ -1,7 +1,7 @@
 from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -18,7 +18,7 @@ def text(value):
 
 
 def tool_use(id="call_1"):
-    return SimpleNamespace(type="tool_use", name="find_company", input={"q": "SFA"}, id=id)
+    return SimpleNamespace(type="tool_use", name="list_companies", input={}, id=id)
 
 
 @pytest.fixture
@@ -101,3 +101,18 @@ def test_stops_after_max_turns_without_running_last_tools(client):
 
     assert client.chat.call_count == MAX_TURNS
     assert agent.run_tool.call_count == MAX_TURNS - 1
+
+
+def test_run_tool_calls_the_tool_function(client):
+    tool = MagicMock(return_value=[{"ticker": "SFA"}])
+
+    with patch.dict("src.agent.agent.TOOL_FUNCTIONS", {"some_tool": tool}):
+        result = Agent(client).run_tool("some_tool", {"ticker": "SFA"})
+
+    assert result == [{"ticker": "SFA"}]
+    tool.assert_called_once_with(ticker="SFA")
+
+
+def test_run_tool_rejects_unknown_tool(client):
+    with pytest.raises(NotImplementedError):
+        Agent(client).run_tool("no_such_tool", {})
